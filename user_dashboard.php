@@ -20,6 +20,12 @@ $notifConnectionOptions = [
     "PWD" => ""
 ];
 
+$listingsConnectionOptions = [
+    "Database" => "LocalHustle_Listings",
+    "Uid" => "",
+    "PWD" => ""
+];
+
 $authConn = sqlsrv_connect($serverName, $authConnectionOptions);
 if ($authConn === false) {
     die(print_r(sqlsrv_errors(), true));
@@ -56,6 +62,29 @@ $seller_status = strtolower(trim($user['SELLER_STATUS'] ?? 'none'));
 $user_name = trim($user['USERNAME'] ?? 'User');
 $profile_image_path = trim($user['PROFILE_IMAGE'] ?? '');
 $is_seller = $seller_status === 'approved';
+$active_listing_count = 0;
+
+if ($is_seller) {
+    $listingsConn = sqlsrv_connect($serverName, $listingsConnectionOptions);
+
+    if ($listingsConn !== false) {
+        $listingCountQuery = sqlsrv_query(
+            $listingsConn,
+            "SELECT COUNT(*) AS ACTIVE_COUNT
+             FROM LISTINGS
+             WHERE ACCOUNT_NO = ?
+               AND STATUS = 'active'",
+            [$user_id]
+        );
+
+        if ($listingCountQuery !== false) {
+            $listingCountRow = sqlsrv_fetch_array($listingCountQuery, SQLSRV_FETCH_ASSOC);
+            $active_listing_count = (int) ($listingCountRow['ACTIVE_COUNT'] ?? 0);
+        }
+
+        sqlsrv_close($listingsConn);
+    }
+}
 
 /* =========================
    USER NOTIFICATIONS
@@ -1727,7 +1756,7 @@ body {
         <a href="#">Orders</a>
         <a href="#">Messages</a>
         <a href="#">Feed</a>
-        <a href="#">Saved</a>
+        <a href="saved.php">Saved</a>
         <?php if ($sell_nav_type === 'link'): ?>
           <a href="<?= htmlspecialchars($sell_nav_target) ?>">
             <?= $sell_nav_locked ? '<i class="fa-solid fa-lock"></i> ' : '' ?>Sell
@@ -1950,7 +1979,7 @@ body {
             <div class="summary-label">Listings</div>
             <div class="summary-icon"><i class="fa-solid fa-tag"></i></div>
           </div>
-          <div class="summary-value">3</div>
+          <div class="summary-value"><?= number_format($active_listing_count) ?></div>
           <div class="summary-meta">A quick view of your seller activity</div>
         </div>
         <?php endif; ?>
